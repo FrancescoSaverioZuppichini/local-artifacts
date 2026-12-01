@@ -2,15 +2,16 @@ import { type ReactNode, useContext, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { openSide, useVideos } from "@/shell/side-by-side"
 import { SectionCtx } from "@/shell/state"
+import { jump } from "@/shell/toc"
 import type { MediaProps } from "@/types"
 import { Media } from "./media"
 
-type GalleryProps = { title?: string; items?: MediaProps[]; children?: ReactNode }
+type GalleryProps = { id?: string; title?: string; items?: MediaProps[]; children?: ReactNode }
 
 // [Agent] With 2+ videos it opens the side-by-side player on just its own videos; the picker there still
 // offers the rest of the section. A gallery holding all of its section's videos leaves that to the section's
 // button.
-export function Gallery({ title, items, children }: GalleryProps) {
+export function Gallery({ id, title, items, children }: GalleryProps) {
 	const ref = useRef<HTMLElement>(null)
 	const videos = useVideos(ref)
 	const section = useContext(SectionCtx)
@@ -22,10 +23,26 @@ export function Gallery({ title, items, children }: GalleryProps) {
 	}
 
 	return (
-		<section ref={ref} data-gallery={title ?? ""} className="not-prose mt-5">
+		<section ref={ref} id={id} data-gallery={title ?? ""} className="not-prose mt-5 scroll-mt-6">
 			{(title || side) && (
 				<div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-					{title && <h4 className="text-sm font-medium text-muted-foreground">{title}</h4>}
+					{title &&
+						(id ? (
+							<h4 className="text-sm font-medium text-muted-foreground">
+								<a
+									href={`#${encodeURIComponent(id)}`}
+									onClick={(e) => {
+										e.preventDefault()
+										jump(id)
+									}}
+									className="hover:text-foreground"
+								>
+									{title}
+								</a>
+							</h4>
+						) : (
+							<h4 className="text-sm font-medium text-muted-foreground">{title}</h4>
+						))}
 					{side && (
 						<Button size="xs" onClick={compare}>
 							▶ Side by side · {videos.length}

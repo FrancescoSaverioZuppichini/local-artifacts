@@ -17,7 +17,7 @@ describe("server", () => {
 		copyFileSync(join(import.meta.dir, "fixtures/still.jpg"), join(dir, "still.jpg"))
 		writeFileSync(
 			join(dir, "page.mdx"),
-			`<Section id="s1" title="One">\n<Media id="a" src="still.jpg" />\n<Media id="b" src="later.png" />\n</Section>\n`,
+			`<Section id="s1" title="One">\n\n### Row 1\n\n<Gallery id="g1" title="Pair">\n<Media id="a" src="still.jpg" />\n<Media id="b" src="later.png" />\n</Gallery>\n</Section>\n`,
 		)
 		server = Bun.spawn(["bun", "server.ts"], {
 			cwd: import.meta.dir,
@@ -39,10 +39,13 @@ describe("server", () => {
 		expect((await fetch(`${base}/api/page?path=/nope`)).status).toBe(404)
 	})
 
-	test("/api/check lists missing media", async () => {
+	test("/api/check lists missing media and subsection links", async () => {
 		const check = await (await fetch(`${base}/api/check?path=${encodeURIComponent(dir)}`)).json()
 		expect(check.ok).toBe(true)
 		expect(check.missing).toEqual(["later.png"])
+		expect(check.links.s1).toEndWith("#s1")
+		expect(check.links.g1).toEndWith("#g1")
+		expect(check.links["row-1"]).toEndWith("#row-1")
 	})
 
 	test("a JPEG gets a non-empty thumbnail and Range works", async () => {

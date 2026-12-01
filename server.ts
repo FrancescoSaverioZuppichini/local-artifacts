@@ -106,13 +106,32 @@ function readMeta(raw: string): Meta {
 }
 const readJson = (raw: string): PageJson => (raw ? JSON.parse(raw) : {})
 
+type HastNode = { type?: string; tagName?: string; properties?: { id?: unknown }; children?: HastNode[] }
+function collectHeadings(out: string[]) {
+	const walk = (node: HastNode) => {
+		if (
+			node.type === "element" &&
+			/^h[2-4]$/.test(node.tagName ?? "") &&
+			typeof node.properties?.id === "string"
+		) {
+			out.push(node.properties.id)
+		}
+		node.children?.forEach(walk)
+	}
+	return () => walk
+}
+
 async function compileMdx(raw: string) {
 	const meta = readMeta(raw)
-	const plugins = { remarkPlugins: [remarkFrontmatter, remarkGfm], rehypePlugins: [rehypeSlug] }
+	const headings: string[] = []
+	const plugins = {
+		remarkPlugins: [remarkFrontmatter, remarkGfm],
+		rehypePlugins: [rehypeSlug, collectHeadings(headings)],
+	}
 	const code = await compile(raw, { outputFormat: "function-body", ...plugins }).catch((e) => {
 		throw Error(`${e.line}:${e.column} ${e.reason}`)
 	})
-	return { code: String(code), meta }
+	return { code: String(code), meta, headings }
 }
 
 function readFeedback(dir: string): Record<string, Feedback> {
@@ -149,6 +168,7 @@ function scanRefs(raw: string, data: PageJson) {
 	return {
 		ids,
 		sections: [...attr("id", "Section"), ...(data.sections ?? []).map((s) => s.id)],
+		galleries: attr("id", "Gallery"),
 		files: [...files].filter((f) => !/^https?:/.test(f)),
 		waiting: [...badges, ...(raw.match(/badges=\{\[[^\]]*\]\}/g) ?? [])].join().split("❓").length - 1,
 	}
@@ -156,7 +176,7 @@ function scanRefs(raw: string, data: PageJson) {
 
 async function build(file: string) {
 	const dir = dirname(file)
-	const mdx = await parseFile(file, compileMdx, { code: "", meta: {} as Meta })
+	const mdx = await parseFile(file, compileMdx, { code: "", meta: {} as Meta, headings: [] as string[] })
 	const data = await parseFile(join(dir, "page.json"), readJson, {})
 	const found = scanRefs(mdx.raw, data.value)
 	const probed = await Promise.all(found.files.map((src) => probe(resolve(dir, src))))
@@ -166,9 +186,10 @@ async function build(file: string) {
 	return { file, dir, ...mdx.value, data: data.value, media, errors: errors as string[], found }
 }
 
-function check({ file, media, errors, found }: Awaited<ReturnType<typeof build>>) {
+function check({ file, media, errors, found, headings }: Awaited<ReturnType<typeof build>>) {
 	const url = pageUrl(file)
 	const files = Object.entries(media)
+	const targets = [...new Set([...found.sections, ...found.galleries, ...headings])]
 	return {
 		ok: !errors.length,
 		sections: found.sections.length,
@@ -179,7 +200,7 @@ function check({ file, media, errors, found }: Awaited<ReturnType<typeof build>>
 			.filter(([, p]) => !playable(p?.codec))
 			.map(([src, p]) => `${src}: ${p?.codec} does not play in Chrome, re-encode to H.264`),
 		url,
-		links: Object.fromEntries(found.sections.map((id) => [id, `${url}#${id}`])),
+		links: Object.fromEntries(targets.map((id) => [id, `${url}#${encodeURIComponent(id)}`])),
 	}
 }
 

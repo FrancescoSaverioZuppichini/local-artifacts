@@ -44,6 +44,10 @@
 	}
 }
 
+.prose :is(h2, h3, h4)[id] {
+	scroll-margin-top: 1.5rem;
+}
+
 /* [Agent] Long code (fenced blocks and <Code>) is folded to a few lines; app.tsx toggles .open on click. */
 .prose pre {
 	max-height: 9.5rem;
