@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import type { Probe } from "@/types"
 import { Controls, fullScreen } from "./player"
-import { cards, fileUrl, flush, registry, thumbUrl, typing, useStore } from "./state"
+import { cards, fileUrl, flush, registry, thumbUrl, toggleOverlays, typing, useStore } from "./state"
 import { Votes } from "./votes"
 import { HOME, Zoom } from "./zoom"
 
@@ -63,9 +63,13 @@ function Frame({ src, compare }: { src: string; compare?: string }) {
 	const [view, setView] = useState(HOME)
 	const refSrc = compare && (registry.get(compare)?.src || compare)
 	const probe = useStore((s) => s.media[src])
+	const overlays = useStore((s) => s.overlays)
 	const refProbe = useStore((s) => refSrc && s.media[refSrc])
 
-	useEffect(() => setVideos([...(box?.querySelectorAll("video") ?? [])]), [box, !!probe, !!refProbe])
+	useEffect(
+		() => setVideos([...(box?.querySelectorAll("video") ?? [])]),
+		[box, !!probe, !!refProbe, overlays],
+	)
 
 	if (!probe)
 		return (
@@ -78,11 +82,11 @@ function Frame({ src, compare }: { src: string; compare?: string }) {
 					{({ s, big }) => (
 						<>
 							<Asset src={src} probe={probe} big={big} />
-							{refSrc && refProbe && <Wipe src={refSrc} probe={refProbe} s={s} big={big} />}
+							{overlays && refSrc && refProbe && <Wipe src={refSrc} probe={refProbe} s={s} big={big} />}
 						</>
 					)}
 				</Zoom>
-				{refSrc && refProbe && (
+				{overlays && refSrc && refProbe && (
 					<>
 						<span className={`${label} left-2`}>Reference</span>
 						<span className={`${label} right-2`}>This card</span>
@@ -98,6 +102,7 @@ export function Viewer() {
 	const id = useStore((s) => s.viewing)
 	const item = id ? registry.get(id) : undefined
 	const probe = useStore((s) => item?.src && s.media[item.src])
+	const overlays = useStore((s) => s.overlays)
 	const ids = cards()
 	const index = ids.indexOf(id!)
 	const show = (next: string | null) => {
@@ -145,6 +150,14 @@ export function Viewer() {
 					<Votes id={id} />
 					{/* [Agent] In the button row, not after the caption: a long caption pushed the link off the screen. It
 					    serves the file as it is on disk, so the download is the original at full resolution. */}
+					<Button
+						variant={overlays ? "outline" : "secondary"}
+						aria-pressed={!overlays}
+						onClick={toggleOverlays}
+						title="Toggle card pills and compare wipe overlay (O)"
+					>
+						{overlays ? "Hide overlays (O)" : "Show overlays (O)"}
+					</Button>
 					<Button asChild>
 						<a href={fileUrl(item.src)} download={item.src.split("/").pop()}>
 							⬇ Download

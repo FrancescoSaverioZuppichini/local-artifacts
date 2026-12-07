@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import type { Feedback, PageJson, Probe } from "@/types"
 import { Comments } from "./comments"
 import { SideBySide } from "./side-by-side"
-import { load, path, picks, registry, saves, setOpen, useStore } from "./state"
+import { load, path, picks, registry, saves, setOpen, toggleOverlays, typing, useStore } from "./state"
 import { jump, openAround, sections, Toc } from "./toc"
 import { Viewer } from "./viewer"
 
@@ -78,7 +78,18 @@ export function Page() {
 	const [data, setData] = useState<PageData>()
 	const [error, setError] = useState<string>()
 	const [contents, setContents] = useState(false)
+	const overlays = useStore((s) => s.overlays)
 	const Content = useMemo(() => data && (new Function(data.code)(runtime).default as Content), [data?.code])
+
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if ((e.key !== "o" && e.key !== "O") || e.metaKey || e.ctrlKey || e.altKey || typing(e)) return
+			e.preventDefault()
+			toggleOverlays()
+		}
+		addEventListener("keydown", onKey)
+		return () => removeEventListener("keydown", onKey)
+	}, [])
 
 	// [Agent] The server sends an ETag with no-cache, so the browser revalidates every poll and the server
 	// answers an empty 304 unless something changed; the same ETag means nothing to do. Hidden tabs skip.
@@ -147,7 +158,18 @@ export function Page() {
 				</aside>
 				<article className="min-w-0">
 					<header className="mb-6">
-						<h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{data.title}</h1>
+						<div className="flex flex-wrap items-start justify-between gap-3">
+							<h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{data.title}</h1>
+							<Button
+								size="sm"
+								variant={overlays ? "outline" : "secondary"}
+								aria-pressed={!overlays}
+								onClick={toggleOverlays}
+								title="Hide or show video card badges and compare wipe overlays (O)"
+							>
+								{overlays ? "Hide overlays (O)" : "Show overlays (O)"}
+							</Button>
+						</div>
 						{data.description && <p className="mt-3 text-lg text-muted-foreground">{data.description}</p>}
 					</header>
 					{data.errors.length > 0 && <Banner errors={data.errors} />}

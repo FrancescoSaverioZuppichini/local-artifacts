@@ -40,9 +40,16 @@ export const useStore = create(() => ({
 	open: {} as Record<string, boolean>,
 	viewing: null as string | null,
 	side: null as Side | null,
+	overlays: localStorage.getItem("artifacts.overlays") !== "off",
 	status: "",
 }))
 const { getState: get, setState: set } = useStore
+
+export function toggleOverlays() {
+	const next = !get().overlays
+	localStorage.setItem("artifacts.overlays", next ? "on" : "off")
+	set({ overlays: next })
+}
 
 // [Agent] Shallow, so a poll that rewrites feedback.json re-renders only the cards whose entry changed.
 export const useReview = (id: string) => useStore(useShallow((s) => s.feedback[id]))

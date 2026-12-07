@@ -24,6 +24,7 @@ export function Media(props: MediaProps) {
 	const id = props.id ?? src
 	const section = useContext(SectionCtx)
 	const probe = useStore((s) => s.media[src])
+	const overlays = useStore((s) => s.overlays)
 	const note = useReview(id)?.note?.trim()
 	registry.set(id, { ...props, id, kind: "media", section: section?.id, sectionTitle: section?.title })
 
@@ -53,22 +54,24 @@ export function Media(props: MediaProps) {
 						<span className="text-[11px] break-all">{src}</span>
 					</span>
 				)}
-				<div className="absolute top-1.5 right-1.5 left-1.5 flex flex-wrap gap-1">
-					{probe?.video && (
-						<Badge className={onThumb}>▶ {probe.dur ? `${probe.dur.toFixed(1)} s` : ""}</Badge>
-					)}
-					{probe?.w ? <Badge className={onThumb}>{`${probe.w}×${probe.h}`}</Badge> : null}
-					{compare && (
-						<Badge className={onThumb} title={`compare: ${compare}`}>
-							⇆
-						</Badge>
-					)}
-					{!playable(probe?.codec) && (
-						<Badge variant="destructive" title="Chrome cannot play this codec; re-encode to H.264">
-							⚠ {probe?.codec}
-						</Badge>
-					)}
-				</div>
+				{overlays && (
+					<div className="absolute top-1.5 right-1.5 left-1.5 flex flex-wrap gap-1">
+						{probe?.video && (
+							<Badge className={onThumb}>▶ {probe.dur ? `${probe.dur.toFixed(1)} s` : ""}</Badge>
+						)}
+						{probe?.w ? <Badge className={onThumb}>{`${probe.w}×${probe.h}`}</Badge> : null}
+						{compare && (
+							<Badge className={onThumb} title={`compare: ${compare}`}>
+								⇆
+							</Badge>
+						)}
+						{!playable(probe?.codec) && (
+							<Badge variant="destructive" title="Chrome cannot play this codec; re-encode to H.264">
+								⚠ {probe?.codec}
+							</Badge>
+						)}
+					</div>
+				)}
 			</div>
 			<div className="flex flex-1 flex-col gap-1 p-2 text-[13px] leading-snug">
 				<div className="flex flex-wrap items-baseline gap-1">
