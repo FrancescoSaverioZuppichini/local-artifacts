@@ -8,6 +8,7 @@ with a compare wipe, a synced side-by-side player, and 👍/👎, notes and text
 
 ```
 server.ts          Bun server: ?path= pages, MDX compile, media probes, thumbnails, Range video, feedback, /api/check
+uploads.ts         File storage for the Upload files button in shell/uploads.tsx
 app.tsx            client entry: one page, or the list of pages
 shell/             around the content: layout + polling (page.tsx), sidebar + links (toc.tsx), viewer.tsx and
                    the zoom stage for every card and column (zoom.tsx), side-by-side.tsx, the shared video clock (player.tsx), text comments
@@ -38,6 +39,11 @@ skills/local-artifacts/   the agent skill: publish a page, share links, read fee
 - **Data.** `GET /api/page?path=` returns the compiled MDX, `page.json`, the frontmatter, `feedback.json`, and a probe
   (size, duration, codec, or `null` when missing) for every file the page points at: each `src`/`compare` in `page.json`
   and each literal `src=`/`compare=` attribute in the MDX.
+- **Uploads.** Every page has **Upload files** in the header. Each selection sends one POST per file to
+  `/api/upload?path=…&name=…`. Read `uploads` from `/api/page` or `props.uploads` in MDX for the newest files
+  first. Each entry has the original `name` and a page-relative `src`. Use `props.fileUrl(src)` for a link.
+  The server saves files up to 256 MiB each under `uploads/` beside the page. Media keeps its extension.
+  Other files get an extra `.upload` suffix and download with their original names.
 - **Render.** The MDX gets `components/index.ts` as its components and `page.json` as `props.data`. A `Section`'s
   `blocks` are looked up in the same registry.
 - **Media.** Cards never load a video. `/t?path=…&src=` returns one JPEG frame made by ffmpeg (480 px high for cards,

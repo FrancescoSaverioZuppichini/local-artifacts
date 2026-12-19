@@ -4,3 +4,4 @@ node_modules/
 *.bak-*
 .DS_Store
 examples/*/feedback.json
+examples/*/uploads/

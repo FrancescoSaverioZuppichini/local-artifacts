@@ -4,11 +4,23 @@ import { ErrorBoundary } from "react-error-boundary"
 import { components } from "@/components"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import type { Feedback, PageJson, Probe } from "@/types"
+import type { Feedback, PageJson, Probe, Upload } from "@/types"
 import { Comments } from "./comments"
 import { SideBySide } from "./side-by-side"
-import { load, path, picks, registry, saves, setOpen, toggleOverlays, typing, useStore } from "./state"
+import {
+	fileUrl,
+	load,
+	path,
+	picks,
+	registry,
+	saves,
+	setOpen,
+	toggleOverlays,
+	typing,
+	useStore,
+} from "./state"
 import { jump, openAround, sections, Toc } from "./toc"
+import { Uploads } from "./uploads"
 import { Viewer } from "./viewer"
 
 type PageData = {
@@ -18,9 +30,15 @@ type PageData = {
 	code: string
 	data: PageJson
 	media: Record<string, Probe | null>
+	uploads: Upload[]
 	errors: string[]
 }
-type Content = React.ComponentType<{ components: typeof components; data: PageJson }>
+type Content = React.ComponentType<{
+	components: typeof components
+	data: PageJson
+	uploads: Upload[]
+	fileUrl: typeof fileUrl
+}>
 
 const layout = [
 	"mx-auto grid w-full max-w-[1600px] p-4 pt-8 xl:p-6 xl:pt-10",
@@ -80,6 +98,13 @@ export function Page() {
 	const [contents, setContents] = useState(false)
 	const overlays = useStore((s) => s.overlays)
 	const Content = useMemo(() => data && (new Function(data.code)(runtime).default as Content), [data?.code])
+
+	function addUpload(file: Upload) {
+		setData((current) => {
+			if (!current || current.uploads.some((f) => f.src === file.src)) return current
+			return { ...current, uploads: [file, ...current.uploads] }
+		})
+	}
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -171,6 +196,7 @@ export function Page() {
 							</Button>
 						</div>
 						{data.description && <p className="mt-3 text-lg text-muted-foreground">{data.description}</p>}
+						<Uploads files={data.uploads} onSave={addUpload} />
 					</header>
 					{data.errors.length > 0 && <Banner errors={data.errors} />}
 					<div className={prose}>
@@ -181,7 +207,7 @@ export function Page() {
 								<Banner errors={[`page.mdx failed to render: ${(error as Error).message}`]} />
 							)}
 						>
-							<Content components={components} data={data.data} />
+							<Content components={components} data={data.data} uploads={data.uploads} fileUrl={fileUrl} />
 						</ErrorBoundary>
 					</div>
 					<div data-comments="" />

@@ -38,3 +38,6 @@ export type Feedback = {
 	suffix?: string
 	resolved?: boolean
 }
+
+export type Upload = { name: string; src: string }
+export const uploadLimit = 256 * 1024 * 1024
