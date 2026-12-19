@@ -21,6 +21,10 @@ open "http://127.0.0.1:8800/?path=$PWD/examples/studio-renders"  # the reference
 Any `page.mdx` anywhere is a page: open `http://127.0.0.1:8800/?path=/abs/path/to/page.mdx`. The folder's path works
 too, and so does `~/…`.
 
+Click **Upload files** at the top of any page and select one or more files. Each file can be up to 256 MiB.
+The server saves the original bytes in `uploads/` beside `page.mdx`. Uploading the same name twice keeps both
+copies. Open the saved file list to download either one.
+
 Install the agent skill in Claude Code:
 
 ```text

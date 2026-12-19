@@ -10,7 +10,8 @@ import rehypeSlug from "rehype-slug"
 import remarkFrontmatter from "remark-frontmatter"
 import remarkGfm from "remark-gfm"
 import index from "./index.html"
-import { type Feedback, type PageJson, type Probe, playable } from "./types"
+import { type Feedback, type PageJson, type Probe, playable, uploadLimit } from "./types"
+import { listUploads, saveUpload } from "./uploads"
 
 const PORT = Number(process.env.PORT ?? 8800)
 const MEDIA = /\.(png|jpe?g|webp|avif|gif|bmp|tiff?|mp4|webm|mov|m4v|mkv)$/i
@@ -45,7 +46,7 @@ const recent: Record<string, string> = existsSync(RECENT) ? JSON.parse(readFileS
 function getPage(path: string | null) {
 	const full = path && resolve(path.trim().replace(/^~(?=\/|$)/, homedir()))
 	const file = full && (full.endsWith(".mdx") ? full : join(full, "page.mdx"))
-	if (!file || !existsSync(file)) return undefined
+	if (!file || !existsSync(file) || !statSync(file).isFile()) return undefined
 	const name = basename(dirname(file))
 	if (recent[name] !== file) {
 		recent[name] = file
@@ -221,7 +222,9 @@ function sendFile(request: Request, file: string) {
 		"Accept-Ranges": "bytes",
 		"Cache-Control": "no-cache",
 		ETag: etag,
-		"Content-Type": f.type,
+		"Content-Type": file.endsWith(".upload") ? "application/octet-stream" : f.type,
+		"X-Content-Type-Options": "nosniff",
+		...(file.endsWith(".upload") ? { "Content-Disposition": "attachment" } : {}),
 	}
 	if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers })
 	const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "") ?? []
@@ -273,6 +276,7 @@ Bun.serve({
 	hostname: "127.0.0.1",
 	development: false,
 	idleTimeout: 60,
+	maxRequestBodySize: uploadLimit,
 	routes: {
 		"/": index,
 		// [Agent] Short links from before ?path=: the query rides along and the browser keeps the #fragment.
@@ -319,8 +323,16 @@ Bun.serve({
 			const { dir, code, meta, data, media, errors } = await build(page)
 			const { title = basename(dir), description = "", order = "" } = meta
 			const feedback = readFeedback(dir)
-			return sendJson(request, { title, description, order, code, data, media, errors, feedback })
+			const uploads = listUploads(dir)
+			return sendJson(request, { title, description, order, code, data, media, uploads, errors, feedback })
 		}),
+		"/api/upload": {
+			POST: local(async (request) => {
+				const page = getPage(new URL(request.url).searchParams.get("path"))
+				if (!page) return missing("page")
+				return saveUpload(request, dirname(page))
+			}),
+		},
 		"/api/check": local(async (request) => {
 			const path = new URL(request.url).searchParams.get("path")
 			const page = getPage(path)
